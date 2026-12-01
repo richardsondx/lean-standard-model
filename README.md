@@ -1,5 +1,10 @@
 # lean-standard-model
 
+[![Lean](https://github.com/richardsondx/lean-standard-model/actions/workflows/lean.yml/badge.svg)](https://github.com/richardsondx/lean-standard-model/actions/workflows/lean.yml)
+[![Lean 4](https://img.shields.io/badge/Lean-v4.23.0-blue)](https://github.com/leanprover/lean4/releases/tag/v4.23.0)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+
 The Standard Model in standalone Lean core, with no Mathlib import. It builds the gauge factors, anomaly cancellation, the Higgs potential and vacuum value, W and Z masses, a massless photon, Yukawa masses, and the CKM matrix in an abstract model. Lean checks every theorem.
 
 ## Part of Physics in Lean
