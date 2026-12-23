@@ -731,6 +731,499 @@ theorem w_mass_relation {H : HiggsParams s} (E : Electroweak s H) :
 
 end Electroweak
 
+section PhotonZCouplings
+
+variable {R : Type u} {s : Scalars R}
+
+/-!
+## Photon and Z couplings, from the pilot's gauge factors
+
+Named results: the tree-level electroweak coupling factors,
+Peskin and Schroeder, An Introduction to Quantum Field Theory,
+Chapter 20, and Schwartz, Quantum Field Theory and the Standard
+Model, Chapter 29. With the pilot's weak mixing data
+(`Electroweak.g`, `Electroweak.g'`, `sinTheta`, `cosTheta`, and
+the recorded relation `g * sin = g' * cos`):
+
+- the photon coupling to a fermion of charge `Q` is `e * Q`,
+  where `e = g * sin` is the pilot's `electricCoupling`;
+- the Z coupling factor is `gZ = g / cos`;
+- the Z coupling to a fermion of weak isospin `T3` and charge
+  `Q` is `gZ * (T3 - Q * sin^2)`;
+- the Z mass is `gZ * v / 2`, the same form the pilot proves
+  for the W mass with `g` in place of `gZ`.
+
+The last two theorems derive the couplings from the mixing
+rotation itself, not from the definitions alone: with the
+Gell-Mann-Nishijima relation `Q = T3 + Y` as the charge input,
+`photon_rotation` proves `g * T3 * sin + g' * Y * cos = e * Q`
+and `z_rotation` proves
+`g * T3 * cos - g' * Y * sin = gZ * (T3 - Q * sin^2)`, using
+both faces of `e` and the fields `htan` and `htrig`.
+
+Narrowing: these are the tree-level coupling factors in the
+pilot's abstract scalars only. No quantum field theory, no
+running couplings, and no Z-pole observable is proved. `T3`,
+`Y`, and `Q` are abstract scalar inputs: no fermion table is
+instantiated here, so no per-fermion coupling value is claimed.
+That instantiation is the remaining gap for this item.
+-/
+
+/-- The Z coupling factor: gZ = g / cos(theta). -/
+def zCoupling {H : HiggsParams s} (E : Electroweak s H) : R :=
+  s.div E.g E.cosTheta
+
+/-- The squared sine of the weak mixing angle. -/
+def sinSq {H : HiggsParams s} (E : Electroweak s H) : R :=
+  s.mul E.sinTheta E.sinTheta
+
+/-- The photon coupling to a fermion of charge Q: e * Q. -/
+def photonCouplingTo {H : HiggsParams s} (E : Electroweak s H) (Q : R) : R :=
+  s.mul (electricCoupling E) Q
+
+/-- The Z coupling to a fermion of weak isospin T3 and charge Q:
+gZ * (T3 - Q * sin^2). -/
+def zCouplingTo {H : HiggsParams s} (E : Electroweak s H) (T3 Q : R) : R :=
+  s.mul (zCoupling E) (s.sub T3 (s.mul Q (sinSq E)))
+
+/-- The Z coupling factor is positive. -/
+theorem zCoupling_pos {H : HiggsParams s} (E : Electroweak s H) :
+    s.lt s.zero (zCoupling E) := by
+  unfold zCoupling
+  exact div_pos _ _ E.hg E.hcosPos
+
+/-- The Z coupling factor is nonzero. -/
+theorem zCoupling_ne_zero {H : HiggsParams s} (E : Electroweak s H) :
+    zCoupling E ≠ s.zero :=
+  (s.lt_ne _ _ (zCoupling_pos E)).symm
+
+/-- The Z coupling factor times cos(theta) is g. -/
+theorem zCoupling_mul_cos {H : HiggsParams s} (E : Electroweak s H) :
+    s.mul (zCoupling E) E.cosTheta = E.g := by
+  have hcos_ne : E.cosTheta ≠ s.zero := (s.lt_ne _ _ E.hcosPos).symm
+  unfold zCoupling
+  rw [s.div_eq_mul_inv, s.mul_assoc, s.inv_mul_cancel _ hcos_ne, s.mul_one]
+
+/-- The Z coupling factor exceeds g, since 0 < cos(theta) < 1. -/
+theorem zCoupling_gt_g {H : HiggsParams s} (E : Electroweak s H) :
+    s.lt E.g (zCoupling E) := by
+  have hcos_ne : E.cosTheta ≠ s.zero := (s.lt_ne _ _ E.hcosPos).symm
+  have hinv : s.lt s.one (s.inv E.cosTheta) := by
+    apply s.lt_of_mul_lt_mul_left E.cosTheta s.one (s.inv E.cosTheta)
+      E.hcosPos
+    rw [s.mul_one, s.mul_inv_cancel _ hcos_ne]
+    exact E.hcosLt
+  have h : s.lt (s.mul E.g s.one) (s.mul E.g (s.inv E.cosTheta)) :=
+    s.mul_lt_mul_of_pos_left _ _ _ E.hg hinv
+  rw [s.mul_one] at h
+  unfold zCoupling
+  rw [s.div_eq_mul_inv]
+  exact h
+
+/-- The electric coupling in Z form: e = gZ * (sin * cos). -/
+theorem electricCoupling_eq_zCoupling {H : HiggsParams s} (E : Electroweak s H) :
+    electricCoupling E =
+      s.mul (zCoupling E) (s.mul E.sinTheta E.cosTheta) := by
+  calc electricCoupling E = s.mul E.g E.sinTheta := rfl
+    _ = s.mul E.sinTheta E.g := s.mul_comm _ _
+    _ = s.mul E.sinTheta (s.mul (zCoupling E) E.cosTheta) := by
+        rw [zCoupling_mul_cos]
+    _ = s.mul (s.mul E.sinTheta (zCoupling E)) E.cosTheta := by
+        rw [s.mul_assoc]
+    _ = s.mul (s.mul (zCoupling E) E.sinTheta) E.cosTheta := by
+        rw [s.mul_comm E.sinTheta (zCoupling E)]
+    _ = s.mul (zCoupling E) (s.mul E.sinTheta E.cosTheta) := by
+        rw [← s.mul_assoc]
+
+/-- The photon coupling in Z form: e * Q = gZ * ((sin * cos) * Q). -/
+theorem photonCouplingTo_eq_zCoupling {H : HiggsParams s}
+    (E : Electroweak s H) (Q : R) :
+    photonCouplingTo E Q =
+      s.mul (zCoupling E) (s.mul (s.mul E.sinTheta E.cosTheta) Q) := by
+  unfold photonCouplingTo
+  rw [electricCoupling_eq_zCoupling, s.mul_assoc]
+
+/-- The photon does not couple to a neutral fermion. -/
+theorem photonCouplingTo_zero {H : HiggsParams s} (E : Electroweak s H) :
+    photonCouplingTo E s.zero = s.zero := by
+  unfold photonCouplingTo
+  exact s.mul_zero _
+
+/-- The photon coupling to unit charge is e itself. -/
+theorem photonCouplingTo_one {H : HiggsParams s} (E : Electroweak s H) :
+    photonCouplingTo E s.one = electricCoupling E := by
+  unfold photonCouplingTo
+  exact s.mul_one _
+
+/-- The photon coupling adds over charges. -/
+theorem photonCouplingTo_add {H : HiggsParams s} (E : Electroweak s H)
+    (Q₁ Q₂ : R) :
+    photonCouplingTo E (s.add Q₁ Q₂) =
+      s.add (photonCouplingTo E Q₁) (photonCouplingTo E Q₂) := by
+  unfold photonCouplingTo
+  exact s.add_mul _ _ _
+
+/-- The photon coupling to a positive charge is positive. -/
+theorem photonCouplingTo_pos_of_pos {H : HiggsParams s}
+    (E : Electroweak s H) (Q : R) (hQ : s.lt s.zero Q) :
+    s.lt s.zero (photonCouplingTo E Q) := by
+  unfold photonCouplingTo
+  exact s.mul_pos _ _ (electric_coupling_pos E) hQ
+
+/-- The Z mass in Z-coupling form: mZ = gZ * v / 2. -/
+theorem z_mass_eq_zCoupling {H : HiggsParams s} (E : Electroweak s H) :
+    zMass E = s.div (s.mul (zCoupling E) E.vac.v) (s.add s.one s.one) := by
+  unfold zMass wMass zCoupling
+  simp only [s.div_eq_mul_inv]
+  calc s.mul (s.mul (s.mul E.g E.vac.v) (s.inv (s.add s.one s.one)))
+        (s.inv E.cosTheta)
+      = s.mul (s.mul E.g E.vac.v)
+          (s.mul (s.inv (s.add s.one s.one)) (s.inv E.cosTheta)) :=
+        s.mul_assoc _ _ _
+    _ = s.mul (s.mul E.g E.vac.v)
+          (s.mul (s.inv E.cosTheta) (s.inv (s.add s.one s.one))) := by
+        rw [s.mul_comm (s.inv (s.add s.one s.one)) (s.inv E.cosTheta)]
+    _ = s.mul (s.mul (s.mul E.g E.vac.v) (s.inv E.cosTheta))
+          (s.inv (s.add s.one s.one)) := (s.mul_assoc _ _ _).symm
+    _ = s.mul (s.mul (s.mul E.g (s.inv E.cosTheta)) E.vac.v)
+          (s.inv (s.add s.one s.one)) := by
+        rw [mul_swap_last E.g E.vac.v (s.inv E.cosTheta)]
+
+/-- The squared Z coupling factor: gZ^2 = g^2 / cos^2. -/
+theorem zCoupling_sq_eq {H : HiggsParams s} (E : Electroweak s H) :
+    s.mul (zCoupling E) (zCoupling E) =
+      s.div (s.mul E.g E.g) (s.mul E.cosTheta E.cosTheta) := by
+  calc s.mul (zCoupling E) (zCoupling E)
+      = s.mul (s.mul E.g (s.inv E.cosTheta))
+          (s.mul E.g (s.inv E.cosTheta)) := by
+        unfold zCoupling
+        rw [s.div_eq_mul_inv]
+    _ = s.mul (s.mul E.g E.g)
+          (s.mul (s.inv E.cosTheta) (s.inv E.cosTheta)) :=
+        mul_mul_mul _ _ _ _
+    _ = s.mul (s.mul E.g E.g) (s.inv (s.mul E.cosTheta E.cosTheta)) := by
+        rw [← s.inv_mul]
+    _ = s.div (s.mul E.g E.g) (s.mul E.cosTheta E.cosTheta) :=
+        (s.div_eq_mul_inv _ _).symm
+
+/-- The coupling decomposition: g^2 = e^2 + (g * cos)^2, from
+sin^2 + cos^2 = 1 multiplied through by g^2. -/
+theorem coupling_sq_decomp {H : HiggsParams s} (E : Electroweak s H) :
+    s.mul E.g E.g =
+      s.add (s.mul (electricCoupling E) (electricCoupling E))
+        (s.mul (s.mul E.g E.cosTheta) (s.mul E.g E.cosTheta)) := by
+  calc s.mul E.g E.g = s.mul (s.mul E.g E.g) s.one := (s.mul_one _).symm
+    _ = s.mul (s.mul E.g E.g)
+          (s.add (s.mul E.sinTheta E.sinTheta)
+            (s.mul E.cosTheta E.cosTheta)) := by rw [← E.htrig]
+    _ = s.add (s.mul (s.mul E.g E.g) (s.mul E.sinTheta E.sinTheta))
+          (s.mul (s.mul E.g E.g) (s.mul E.cosTheta E.cosTheta)) :=
+        s.add_mul _ _ _
+    _ = s.add (s.mul (s.mul E.g E.sinTheta) (s.mul E.g E.sinTheta))
+          (s.mul (s.mul E.g E.g) (s.mul E.cosTheta E.cosTheta)) := by
+        rw [← mul_mul_mul]
+    _ = s.add (s.mul (electricCoupling E) (electricCoupling E))
+          (s.mul (s.mul E.g E.g) (s.mul E.cosTheta E.cosTheta)) := rfl
+    _ = s.add (s.mul (electricCoupling E) (electricCoupling E))
+          (s.mul (s.mul E.g E.cosTheta) (s.mul E.g E.cosTheta)) := by
+        rw [← mul_mul_mul]
+
+/-- sin^2 plus cos^2 is one, in the sinSq abbreviation. -/
+theorem sinSq_add_cosSq {H : HiggsParams s} (E : Electroweak s H) :
+    s.add (sinSq E) (s.mul E.cosTheta E.cosTheta) = s.one :=
+  E.htrig
+
+/-- sin^2 is at most one. -/
+theorem sinSq_le_one {H : HiggsParams s} (E : Electroweak s H) :
+    s.le (sinSq E) s.one := by
+  have h : s.le (sinSq E)
+      (s.add (sinSq E) (s.mul E.cosTheta E.cosTheta)) :=
+    le_self_add_of_nonneg _ _ (s.mul_self_nonneg _)
+  rw [sinSq_add_cosSq] at h
+  exact h
+
+/-- The photon is lighter than the Z: zero against a positive mass. -/
+theorem photon_mass_lt_z_mass {H : HiggsParams s} (E : Electroweak s H) :
+    s.lt (photonMass E) (zMass E) :=
+  z_mass_pos E
+
+/-- The Z coupling expands: gZ * T3 - gZ * (Q * sin^2). -/
+theorem zCouplingTo_expand {H : HiggsParams s} (E : Electroweak s H)
+    (T3 Q : R) :
+    zCouplingTo E T3 Q =
+      s.sub (s.mul (zCoupling E) T3)
+        (s.mul (zCoupling E) (s.mul Q (sinSq E))) := by
+  unfold zCouplingTo
+  exact s.mul_sub _ _ _
+
+/-- A neutral fermion (Q = 0) couples to the Z through T3 alone. -/
+theorem zCouplingTo_zero_charge {H : HiggsParams s} (E : Electroweak s H)
+    (T3 : R) :
+    zCouplingTo E T3 s.zero = s.mul (zCoupling E) T3 := by
+  unfold zCouplingTo
+  rw [s.zero_mul, s.sub_eq_add_neg, s.neg_zero, s.add_zero]
+
+/-- A fermion with T3 = 0 couples to the Z through its charge alone,
+with the opposite sign. -/
+theorem zCouplingTo_zero_isospin {H : HiggsParams s} (E : Electroweak s H)
+    (Q : R) :
+    zCouplingTo E s.zero Q =
+      s.neg (s.mul (zCoupling E) (s.mul Q (sinSq E))) := by
+  calc zCouplingTo E s.zero Q
+      = s.mul (zCoupling E) (s.neg (s.mul Q (sinSq E))) := by
+        unfold zCouplingTo
+        rw [s.sub_eq_add_neg, s.zero_add]
+    _ = s.neg (s.mul (zCoupling E) (s.mul Q (sinSq E))) :=
+        (s.mul_neg _ _).symm
+
+
+
+
+/-- Cancellation of a common nonzero left factor. -/
+theorem mul_cancel_left {a b c : R} (ha : a ≠ s.zero)
+    (h : s.mul a b = s.mul a c) : b = c := by
+  calc b = s.mul (s.inv a) (s.mul a b) := by
+        rw [← s.mul_assoc, s.inv_mul_cancel _ ha, s.one_mul]
+    _ = s.mul (s.inv a) (s.mul a c) := by rw [h]
+    _ = c := by
+        rw [← s.mul_assoc, s.inv_mul_cancel _ ha, s.one_mul]
+
+/-- Cancellation of a common nonzero right factor. -/
+theorem mul_cancel_right {a b c : R} (hc : c ≠ s.zero)
+    (h : s.mul a c = s.mul b c) : a = b := by
+  calc a = s.mul (s.mul a c) (s.inv c) := by
+        rw [s.mul_assoc, s.mul_inv_cancel _ hc, s.mul_one]
+    _ = s.mul (s.mul b c) (s.inv c) := by rw [h]
+    _ = b := by
+        rw [s.mul_assoc, s.mul_inv_cancel _ hc, s.mul_one]
+
+/-- cos(theta) times the Z coupling factor is g. -/
+theorem cos_mul_zCoupling {H : HiggsParams s} (E : Electroweak s H) :
+    s.mul E.cosTheta (zCoupling E) = E.g := by
+  have hcos_ne : E.cosTheta ≠ s.zero := (s.lt_ne _ _ E.hcosPos).symm
+  calc s.mul E.cosTheta (zCoupling E)
+      = s.mul (s.mul E.cosTheta E.g) (s.inv E.cosTheta) := by
+        unfold zCoupling
+        rw [s.div_eq_mul_inv, ← s.mul_assoc]
+    _ = s.mul (s.mul E.g E.cosTheta) (s.inv E.cosTheta) := by
+        rw [s.mul_comm E.cosTheta E.g]
+    _ = s.mul E.g (s.mul E.cosTheta (s.inv E.cosTheta)) := s.mul_assoc _ _ _
+    _ = s.mul E.g s.one := by rw [s.mul_inv_cancel _ hcos_ne]
+    _ = E.g := s.mul_one _
+
+/-- The hypercharge coupling through the mixing angle:
+(g' * sin) * cos = g * sin^2, from g * sin = g' * cos. -/
+theorem hypercharge_sin_cos {H : HiggsParams s} (E : Electroweak s H) :
+    s.mul (s.mul E.g' E.sinTheta) E.cosTheta =
+      s.mul E.g (s.mul E.sinTheta E.sinTheta) := by
+  calc s.mul (s.mul E.g' E.sinTheta) E.cosTheta
+      = s.mul E.g' (s.mul E.sinTheta E.cosTheta) := s.mul_assoc _ _ _
+    _ = s.mul E.g' (s.mul E.cosTheta E.sinTheta) := by
+        rw [s.mul_comm E.sinTheta E.cosTheta]
+    _ = s.mul (s.mul E.g' E.cosTheta) E.sinTheta := (s.mul_assoc _ _ _).symm
+    _ = s.mul (s.mul E.g E.sinTheta) E.sinTheta := by rw [← E.htan]
+    _ = s.mul E.g (s.mul E.sinTheta E.sinTheta) := s.mul_assoc _ _ _
+
+/-- One minus sin^2 is cos^2, from sin^2 + cos^2 = 1. -/
+theorem one_sub_sinSq {H : HiggsParams s} (E : Electroweak s H) :
+    s.sub s.one (s.mul E.sinTheta E.sinTheta) =
+      s.mul E.cosTheta E.cosTheta := by
+  calc s.sub s.one (s.mul E.sinTheta E.sinTheta)
+      = s.add s.one (s.neg (s.mul E.sinTheta E.sinTheta)) :=
+        s.sub_eq_add_neg _ _
+    _ = s.add (s.add (s.mul E.sinTheta E.sinTheta)
+          (s.mul E.cosTheta E.cosTheta))
+          (s.neg (s.mul E.sinTheta E.sinTheta)) := by
+        rw [← E.htrig]
+    _ = s.add (s.mul E.sinTheta E.sinTheta)
+          (s.add (s.mul E.cosTheta E.cosTheta)
+            (s.neg (s.mul E.sinTheta E.sinTheta))) := s.add_assoc _ _ _
+    _ = s.add (s.mul E.sinTheta E.sinTheta)
+          (s.add (s.neg (s.mul E.sinTheta E.sinTheta))
+            (s.mul E.cosTheta E.cosTheta)) := by
+        rw [s.add_comm (s.mul E.cosTheta E.cosTheta)
+          (s.neg (s.mul E.sinTheta E.sinTheta))]
+    _ = s.add (s.add (s.mul E.sinTheta E.sinTheta)
+          (s.neg (s.mul E.sinTheta E.sinTheta)))
+          (s.mul E.cosTheta E.cosTheta) := (s.add_assoc _ _ _).symm
+    _ = s.add s.zero (s.mul E.cosTheta E.cosTheta) := by
+        rw [s.add_neg_cancel]
+    _ = s.mul E.cosTheta E.cosTheta := s.zero_add _
+
+/-- The Z coupling factor times sin(theta) is g':
+the second face of the mixing relation g * sin = g' * cos. -/
+theorem zCoupling_mul_sin {H : HiggsParams s} (E : Electroweak s H) :
+    s.mul (zCoupling E) E.sinTheta = E.g' := by
+  have hcos_ne : E.cosTheta ≠ s.zero := (s.lt_ne _ _ E.hcosPos).symm
+  have key : s.mul E.cosTheta (s.mul (zCoupling E) E.sinTheta) =
+      s.mul E.cosTheta E.g' := by
+    calc s.mul E.cosTheta (s.mul (zCoupling E) E.sinTheta)
+        = s.mul (s.mul E.cosTheta (zCoupling E)) E.sinTheta :=
+          (s.mul_assoc _ _ _).symm
+      _ = s.mul E.g E.sinTheta := by rw [cos_mul_zCoupling]
+      _ = s.mul E.g' E.cosTheta := E.htan
+      _ = s.mul E.cosTheta E.g' := s.mul_comm _ _
+  exact mul_cancel_left hcos_ne key
+
+/-- The squared Z coupling factor is g^2 + g'^2:
+the Pythagorean form of the mixing relation, using both
+htrig and htan. -/
+theorem zCoupling_sq_eq_add_sq {H : HiggsParams s} (E : Electroweak s H) :
+    s.mul (zCoupling E) (zCoupling E) =
+      s.add (s.mul E.g E.g) (s.mul E.g' E.g') := by
+  have hcos_ne : E.cosTheta ≠ s.zero := (s.lt_ne _ _ E.hcosPos).symm
+  have hcc_ne : s.mul E.cosTheta E.cosTheta ≠ s.zero := by
+    intro h
+    cases s.mul_eq_zero _ _ h with
+    | inl h1 => exact hcos_ne h1
+    | inr h2 => exact hcos_ne h2
+  have hCX : s.add (s.mul E.cosTheta E.cosTheta)
+        (s.mul E.sinTheta E.sinTheta) = s.one := by
+    rw [s.add_comm]
+    exact E.htrig
+  have key : s.mul (s.mul (zCoupling E) (zCoupling E))
+        (s.mul E.cosTheta E.cosTheta) =
+      s.mul (s.add (s.mul E.g E.g) (s.mul E.g' E.g'))
+        (s.mul E.cosTheta E.cosTheta) := by
+    calc s.mul (s.mul (zCoupling E) (zCoupling E))
+          (s.mul E.cosTheta E.cosTheta)
+        = s.mul (s.div (s.mul E.g E.g) (s.mul E.cosTheta E.cosTheta))
+            (s.mul E.cosTheta E.cosTheta) := by
+          rw [zCoupling_sq_eq]
+      _ = s.mul (s.mul E.g E.g) s.one := by
+          rw [s.div_eq_mul_inv, s.mul_assoc,
+            s.inv_mul_cancel _ hcc_ne]
+      _ = s.mul E.g E.g := s.mul_one _
+      _ = s.mul (s.mul E.g E.g)
+            (s.add (s.mul E.cosTheta E.cosTheta)
+              (s.mul E.sinTheta E.sinTheta)) := by
+          rw [hCX, s.mul_one]
+      _ = s.add (s.mul (s.mul E.g E.g) (s.mul E.cosTheta E.cosTheta))
+            (s.mul (s.mul E.g E.g) (s.mul E.sinTheta E.sinTheta)) :=
+          s.add_mul _ _ _
+      _ = s.add (s.mul (s.mul E.g E.g) (s.mul E.cosTheta E.cosTheta))
+            (s.mul (s.mul E.g' E.g') (s.mul E.cosTheta E.cosTheta)) := by
+          congr 1
+          calc s.mul (s.mul E.g E.g) (s.mul E.sinTheta E.sinTheta)
+              = s.mul (s.mul E.g E.sinTheta) (s.mul E.g E.sinTheta) :=
+                (mul_mul_mul _ _ _ _).symm
+            _ = s.mul (s.mul E.g' E.cosTheta) (s.mul E.g' E.cosTheta) := by
+                rw [E.htan]
+            _ = s.mul (s.mul E.g' E.g') (s.mul E.cosTheta E.cosTheta) :=
+                mul_mul_mul _ _ _ _
+      _ = s.mul (s.add (s.mul E.g E.g) (s.mul E.g' E.g'))
+            (s.mul E.cosTheta E.cosTheta) := (s.mul_add _ _ _).symm
+  exact mul_cancel_right hcc_ne key
+
+/-- The photon combination, derived: rotating the neutral
+couplings g * T3 and g' * Y by the mixing angle gives
+g * T3 * sin + g' * Y * cos = e * (T3 + Y). With the
+Gell-Mann-Nishijima relation Q = T3 + Y, the right side is
+the photon coupling e * Q. Both faces of e are used:
+e = g * sin on the T3 term and e = g' * cos on the Y term. -/
+theorem photon_rotation {H : HiggsParams s} (E : Electroweak s H)
+    (T3 Y : R) :
+    s.add (s.mul (s.mul E.g T3) E.sinTheta)
+        (s.mul (s.mul E.g' Y) E.cosTheta) =
+      photonCouplingTo E (s.add T3 Y) := by
+  unfold photonCouplingTo
+  rw [s.add_mul]
+  congr 1
+  · exact (mul_swap_last E.g E.sinTheta T3).symm
+  · calc s.mul (s.mul E.g' Y) E.cosTheta
+        = s.mul (s.mul E.g' E.cosTheta) Y := mul_swap_last _ _ _
+      _ = s.mul (electricCoupling E) Y := by
+          rw [electric_coupling_eq]
+
+/-- Subtracting a sum subtracts one term at a time. -/
+theorem sub_add (a b c : R) :
+    s.sub a (s.add b c) = s.sub (s.sub a b) c := by
+  calc s.sub a (s.add b c) = s.add a (s.neg (s.add b c)) :=
+        s.sub_eq_add_neg _ _
+    _ = s.add a (s.add (s.neg b) (s.neg c)) := by rw [s.neg_add]
+    _ = s.add (s.add a (s.neg b)) (s.neg c) := (s.add_assoc _ _ _).symm
+    _ = s.sub (s.sub a b) c := by
+        rw [← s.sub_eq_add_neg, ← s.sub_eq_add_neg]
+
+/-- The Z combination, derived: rotating the neutral couplings
+g * T3 and g' * Y by the mixing angle gives
+g * T3 * cos - g' * Y * sin = gZ * (T3 - (T3 + Y) * sin^2).
+With Q = T3 + Y, the right side is the Z coupling
+gZ * (T3 - Q * sin^2). The proof multiplies both sides by
+cos and uses cos * gZ = g, (g' * sin) * cos = g * sin^2,
+and 1 - sin^2 = cos^2. -/
+theorem z_rotation {H : HiggsParams s} (E : Electroweak s H)
+    (T3 Y : R) :
+    s.sub (s.mul (s.mul E.g T3) E.cosTheta)
+        (s.mul (s.mul E.g' Y) E.sinTheta) =
+      zCouplingTo E T3 (s.add T3 Y) := by
+  have hcos_ne : E.cosTheta ≠ s.zero := (s.lt_ne _ _ E.hcosPos).symm
+  have hdecomp : s.sub (s.mul E.g T3)
+        (s.mul E.g (s.mul T3 (s.mul E.sinTheta E.sinTheta))) =
+      s.mul (s.mul E.g T3) (s.mul E.cosTheta E.cosTheta) := by
+    calc s.sub (s.mul E.g T3)
+          (s.mul E.g (s.mul T3 (s.mul E.sinTheta E.sinTheta)))
+        = s.sub (s.mul (s.mul E.g T3) s.one)
+            (s.mul (s.mul E.g T3) (s.mul E.sinTheta E.sinTheta)) := by
+          rw [s.mul_one, s.mul_assoc]
+      _ = s.mul (s.mul E.g T3)
+            (s.sub s.one (s.mul E.sinTheta E.sinTheta)) :=
+          (s.mul_sub _ _ _).symm
+      _ = s.mul (s.mul E.g T3) (s.mul E.cosTheta E.cosTheta) := by
+          rw [one_sub_sinSq]
+  have key : s.mul E.cosTheta
+        (s.sub (s.mul (s.mul E.g T3) E.cosTheta)
+          (s.mul (s.mul E.g' Y) E.sinTheta)) =
+      s.mul E.cosTheta (zCouplingTo E T3 (s.add T3 Y)) := by
+    calc s.mul E.cosTheta
+          (s.sub (s.mul (s.mul E.g T3) E.cosTheta)
+            (s.mul (s.mul E.g' Y) E.sinTheta))
+        = s.sub (s.mul (s.mul E.g T3) (s.mul E.cosTheta E.cosTheta))
+            (s.mul E.g (s.mul Y (s.mul E.sinTheta E.sinTheta))) := by
+          rw [s.mul_sub]
+          congr 1
+          · calc s.mul E.cosTheta (s.mul (s.mul E.g T3) E.cosTheta)
+                = s.mul (s.mul (s.mul E.g T3) E.cosTheta) E.cosTheta :=
+                  s.mul_comm _ _
+              _ = s.mul (s.mul E.g T3) (s.mul E.cosTheta E.cosTheta) :=
+                  s.mul_assoc _ _ _
+          · calc s.mul E.cosTheta (s.mul (s.mul E.g' Y) E.sinTheta)
+                = s.mul (s.mul (s.mul E.g' Y) E.sinTheta) E.cosTheta :=
+                  s.mul_comm _ _
+              _ = s.mul (s.mul E.g' Y) (s.mul E.sinTheta E.cosTheta) :=
+                  s.mul_assoc _ _ _
+              _ = s.mul (s.mul E.g' E.sinTheta)
+                    (s.mul Y E.cosTheta) := mul_mul_mul _ _ _ _
+              _ = s.mul (s.mul E.g' E.sinTheta)
+                    (s.mul E.cosTheta Y) := by
+                  rw [s.mul_comm Y E.cosTheta]
+              _ = s.mul (s.mul (s.mul E.g' E.sinTheta) E.cosTheta) Y :=
+                  (s.mul_assoc _ _ _).symm
+              _ = s.mul (s.mul E.g (s.mul E.sinTheta E.sinTheta)) Y := by
+                  rw [hypercharge_sin_cos]
+              _ = s.mul E.g (s.mul (s.mul E.sinTheta E.sinTheta) Y) :=
+                  s.mul_assoc _ _ _
+              _ = s.mul E.g (s.mul Y (s.mul E.sinTheta E.sinTheta)) := by
+                  rw [s.mul_comm (s.mul E.sinTheta E.sinTheta) Y]
+      _ = s.sub (s.sub (s.mul E.g T3)
+            (s.mul E.g (s.mul T3 (s.mul E.sinTheta E.sinTheta))))
+            (s.mul E.g (s.mul Y (s.mul E.sinTheta E.sinTheta))) := by
+          rw [← hdecomp]
+      _ = s.sub (s.mul E.g T3)
+            (s.add (s.mul E.g (s.mul T3 (s.mul E.sinTheta E.sinTheta)))
+              (s.mul E.g (s.mul Y (s.mul E.sinTheta E.sinTheta)))) :=
+          (sub_add _ _ _).symm
+      _ = s.mul (s.mul E.cosTheta (zCoupling E))
+            (s.sub T3 (s.mul (s.add T3 Y)
+              (s.mul E.sinTheta E.sinTheta))) := by
+          rw [cos_mul_zCoupling, s.mul_sub, s.mul_add, s.add_mul]
+      _ = s.mul E.cosTheta (zCouplingTo E T3 (s.add T3 Y)) := by
+          unfold zCouplingTo sinSq
+          rw [← s.mul_assoc E.cosTheta (zCoupling E)
+            (s.sub T3 (s.mul (s.add T3 Y) (s.mul E.sinTheta E.sinTheta)))]
+  exact mul_cancel_left hcos_ne key
+
+end PhotonZCouplings
 section Yukawa
 
 variable {R : Type u} {s : Scalars R}
@@ -912,5 +1405,35 @@ end SMExamples
 #print axioms mul_mul_mul
 #print axioms neg_eq_zero
 #print axioms neg_add_half
+
+#print axioms zCoupling_pos
+#print axioms zCoupling_ne_zero
+#print axioms zCoupling_mul_cos
+#print axioms zCoupling_gt_g
+#print axioms electricCoupling_eq_zCoupling
+#print axioms photonCouplingTo_eq_zCoupling
+#print axioms photonCouplingTo_zero
+#print axioms photonCouplingTo_one
+#print axioms photonCouplingTo_add
+#print axioms photonCouplingTo_pos_of_pos
+#print axioms z_mass_eq_zCoupling
+#print axioms zCoupling_sq_eq
+#print axioms coupling_sq_decomp
+#print axioms sinSq_add_cosSq
+#print axioms sinSq_le_one
+#print axioms photon_mass_lt_z_mass
+#print axioms zCouplingTo_expand
+#print axioms zCouplingTo_zero_charge
+#print axioms zCouplingTo_zero_isospin
+#print axioms mul_cancel_left
+#print axioms mul_cancel_right
+#print axioms cos_mul_zCoupling
+#print axioms hypercharge_sin_cos
+#print axioms one_sub_sinSq
+#print axioms zCoupling_mul_sin
+#print axioms zCoupling_sq_eq_add_sq
+#print axioms photon_rotation
+#print axioms sub_add
+#print axioms z_rotation
 
 end LeanSM
